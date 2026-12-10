@@ -8,17 +8,20 @@ const TEX = DOLL_ART_SIZE + 4;
 const FRAME = '#9a6a22';
 const BG = '#0b0709';
 const EMPTY = '#1a1216';
-/** 触发后闪多久（秒）、每秒闪几下 */
+/** 刚触发时快闪多久（秒）、每秒闪几下；之后转成慢闪，一直闪到下一转开始 */
 const FLASH_TIME = 1.1;
 const FLASH_HZ = 5;
+const HOLD_HZ = 1.4;
 
 interface Slot {
   mesh: THREE.Mesh;
   g: CanvasRenderingContext2D;
   tex: THREE.CanvasTexture;
   relic: DollId | null;
-  /** 还要闪多久 */
+  /** 快闪还剩多久 */
   flash: number;
+  /** 这一转触发过：保持慢闪 */
+  active: boolean;
   lit: boolean;
 }
 
@@ -37,6 +40,7 @@ export class Relics {
   readonly group = new THREE.Group();
   private slots: Slot[] = [];
   private icons = new Map<DollId, HTMLCanvasElement>();
+  private time = 0;
 
   /** layer：画在高清层，像素边缘才锐利 */
   constructor(layer: number, at: RelicLayout) {
@@ -55,7 +59,7 @@ export class Relics {
       mesh.position.set(side * at.x, at.top - (k * (at.top - at.bottom)) / (PER_SIDE - 1), at.z);
       mesh.layers.set(layer);
       this.group.add(mesh);
-      const slot: Slot = { mesh, g: canvas.getContext('2d')!, tex, relic: null, flash: 0, lit: false };
+      const slot: Slot = { mesh, g: canvas.getContext('2d')!, tex, relic: null, flash: 0, active: false, lit: false };
       this.slots.push(slot);
       this.draw(slot);
     }
@@ -92,6 +96,7 @@ export class Relics {
       s.relic = id;
       // 新嵌上的闪一下，让玩家看到它去了哪
       s.flash = id ? FLASH_TIME * 0.6 : 0;
+      s.active = false;
       s.lit = false;
       this.draw(s);
     });
@@ -103,17 +108,27 @@ export class Relics {
     return hit ? this.slots.find((s) => s.mesh === hit.object)!.relic : null;
   }
 
-  /** 遗物效果触发：闪烁 */
+  /** 遗物效果触发：先快闪，然后保持慢闪，直到 clearTriggers */
   trigger(id: DollId) {
     const s = this.slots.find((x) => x.relic === id);
-    if (s) s.flash = FLASH_TIME;
+    if (!s) return;
+    s.flash = FLASH_TIME;
+    s.active = true;
+  }
+
+  /** 下一转开始：上一转触发的遗物不再闪 */
+  clearTriggers() {
+    for (const s of this.slots) s.active = false;
   }
 
   update(dt: number) {
+    this.time += dt;
     for (const s of this.slots) {
-      if (s.flash <= 0 && !s.lit) continue;
+      if (s.flash <= 0 && !s.active && !s.lit) continue;
       s.flash = Math.max(0, s.flash - dt);
-      const lit = s.flash > 0 && Math.floor(s.flash * FLASH_HZ * 2) % 2 === 0;
+      const lit = s.flash > 0
+        ? Math.floor(s.flash * FLASH_HZ * 2) % 2 === 0
+        : s.active && Math.floor(this.time * HOLD_HZ * 2) % 2 === 0;
       s.mesh.scale.setScalar(s.flash > 0 ? 1.1 : 1);
       if (lit !== s.lit) {
         s.lit = lit;

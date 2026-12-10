@@ -147,17 +147,24 @@ export class Displays {
     tex.needsUpdate = true;
   }
 
-  /** 下注额和上一转的奖金 */
+  /** 上一转的下注额和奖金（图标：投币 / 王冠） */
   setResult(bet: number, win: number) {
     const key = `${bet}|${win}`;
     if (key === this.lastResult) return;
     this.lastResult = key;
     const { g, clear, tex } = this.result;
     clear();
-    drawText(g, 'BET', 8, 6, 2, '#a89f86');
-    drawText(g, compact(bet), 48, 6, 2, BONE);
-    drawText(g, 'WIN', 112, 6, 2, '#a89f86');
-    drawText(g, compact(win), 152, 6, 2, win > 0 ? GOLD : '#5a5148');
+    // 下注：一枚金币落进投币口
+    coinIcon(g, 15, 9);
+    g.fillStyle = '#a89f86';
+    g.fillRect(5, 19, 21, 3);
+    g.fillStyle = BG;
+    g.fillRect(9, 20, 13, 1);
+    drawText(g, compact(bet), 34, 6, 2, bet > 0 ? BONE : '#5a5148');
+    // 奖金：王冠
+    const lit = win > 0;
+    pixels(g, CROWN, 118, 5, lit ? GOLD : '#5a5148', lit ? BLOOD : '#3a3230');
+    drawText(g, compact(win), 148, 6, 2, lit ? GOLD : '#5a5148');
     tex.needsUpdate = true;
   }
 
@@ -174,6 +181,28 @@ export class Displays {
     drawText(g, text, x + 20, 7, 2, GOLD);
     tex.needsUpdate = true;
   }
+}
+
+/** 王冠图标：# 是主体，o 是宝石 */
+const CROWN = [
+  '.#....#....#.',
+  '.#....#....#.',
+  '###..###..###',
+  '###..###..###',
+  '#############',
+  '#############',
+  '##o###o###o##',
+  '#############',
+];
+
+function pixels(g: CanvasRenderingContext2D, art: string[], x: number, y: number, main: string, gem: string) {
+  art.forEach((row, ry) => {
+    for (let rx = 0; rx < row.length; rx++) {
+      if (row[rx] === '.') continue;
+      g.fillStyle = row[rx] === 'o' ? gem : main;
+      g.fillRect(x + rx * 2, y + ry * 2, 2, 2);
+    }
+  });
 }
 
 function coinIcon(g: CanvasRenderingContext2D, cx: number, cy: number) {

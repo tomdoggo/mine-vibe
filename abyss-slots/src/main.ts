@@ -28,7 +28,8 @@ const rng = makeRng(params.has('seed') ? Number(params.get('seed')) : randomSeed
 
 let session: Session = newSession();
 let bet = 1;
-/** 上一转的奖金：停下后一直留在机台上，直到下一次开转 */
+/** 上一转的下注和奖金：一直留在机台上，直到下一转停下才换成新的 */
+let lastBet = 0;
 let lastWin = 0;
 /** 滚轮还在转 */
 let spinning = false;
@@ -68,7 +69,7 @@ function syncInsets() {
 function showStatus() {
   el.coins.textContent = fmt(shown);
   stage.displays.setPurse(shown);
-  stage.displays.setResult(bet, lastWin);
+  stage.displays.setResult(lastBet, lastWin);
   const level = abyssLevel(session);
   const progress = Math.min(CONFIG.abyssEvery, session.spinsDone - (level - 1) * CONFIG.abyssEvery);
   el.spins.textContent = String(session.spinsLeft);
@@ -149,9 +150,10 @@ const wait = (s: number) => new Promise<void>((r) => coins.later(s, r));
 async function present(result: SpinResult) {
   if (result.free) banner('<small>免费旋转</small>', false);
   sfx.spin();
-  lastWin = 0;
+  stage.relics.clearTriggers();
   refresh();
   await stage.reels.spin(result.grid);
+  lastBet = result.bet;
   lastWin = result.payout;
   showStatus();
 
@@ -359,10 +361,12 @@ function restart() {
   session = newSession();
   bet = 1;
   shown = 0;
+  lastBet = 0;
   lastWin = 0;
   spinning = false;
   coins.reset();
   stage.reels.clearHighlight();
+  stage.relics.clearTriggers();
   stage.relics.set(session.dolls);
   stage.setAbyss(1);
   // 开局的金币也从出币口吐出来
