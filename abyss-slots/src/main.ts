@@ -271,15 +271,22 @@ function mountDollIcons() {
   });
 }
 
+/** 像素金币图标（出售按钮用） */
+const COIN_SVG = `<svg viewBox="0 0 12 12" width="20" height="20" shape-rendering="crispEdges" aria-hidden="true">
+  <path fill="#8a5a08" d="M4 0h4v1h2v1h1v2h1v4h-1v2h-1v1H8v1H4v-1H2v-1H1V8H0V4h1V2h1V1h2z"/>
+  <path fill="#ffc531" d="M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z"/>
+  <path fill="#fff3b0" d="M3 3h2v1H4v1H3z"/><path fill="#8a5a08" d="M5 4h2v4H5z"/>
+</svg>`;
+
+/** 遗物详情：右上角的金币图标是出售，点卡片外面关闭 */
 function showDoll(id: DollId) {
   const d = DOLL_BY_ID[id];
   showModal(`
+    <button class="corner-sell" data-sell="${id}" aria-label="出售，拿 ${SELL_PRICE} 金币">${COIN_SVG}<b>+${SELL_PRICE}</b></button>
     <div class="detail-icon"><span data-doll="${id}"></span></div>
     <h2>${d.name}</h2>
     <p>${d.desc}</p>
-    <button class="btn ghost" data-sell="${id}">出售，拿 ${SELL_PRICE} 金币</button>
-    <button class="btn" data-act="close">留着</button>
-  `);
+  `, true);
   mountDollIcons();
 }
 
@@ -298,8 +305,7 @@ function showSymbol(id: SymbolId) {
     <p>奖金 = 下注 × ${o.mult}${o.bonus ? ` + ${o.bonus}` : ''}，按现在的下注 ${bet} 是 ${Math.floor(bet * o.mult) + o.bonus} 金币</p>
     <p>每格出现概率 ${(o.chance * 100).toFixed(1)}%</p>
     ${notes}${global}
-    <button class="btn" data-act="close">知道了</button>
-  `);
+  `, true);
   mountSymbolIcons();
 }
 
@@ -333,8 +339,10 @@ async function finish() {
   `);
 }
 
-function showModal(html: string) {
+/** dismiss：点卡片外面的空白处就能关掉（只用于纯查看的弹窗，必须做选择的不行） */
+function showModal(html: string, dismiss = false) {
   el.modal.innerHTML = `<div class="card">${html}</div>`;
+  el.modal.classList.toggle('dismiss', dismiss);
   el.modal.hidden = false;
 }
 
@@ -398,6 +406,10 @@ $('btn-settings').addEventListener('click', () => {
   showSettings();
 });
 el.modal.addEventListener('click', (e) => {
+  if (e.target === el.modal) {
+    if (el.modal.classList.contains('dismiss')) el.modal.hidden = true;
+    return;
+  }
   const data = (e.target as HTMLElement).closest<HTMLElement>('button')?.dataset;
   if (!data) return;
   unlock();

@@ -32,16 +32,23 @@
       <div class="toasts" id="toasts"></div>
 
       <footer class="panel">
-        <div class="bet-row">
-          <button class="bet-btn" id="bet-minus" aria-label="减注">−</button>
+        <div class="bet-box">
           <div class="bet-mid">
             <div class="bet-label">下注 <b id="bet">1</b></div>
             <input id="bet-range" type="range" min="1" max="10" step="1" value="1" aria-label="下注金额" />
           </div>
-          <button class="bet-btn" id="bet-plus" aria-label="加注">+</button>
-          <button class="bet-btn max" id="bet-max">MAX</button>
+          <div class="bet-row">
+            <button class="bet-btn" id="bet-minus" aria-label="减注">−</button>
+            <button class="bet-btn" id="bet-plus" aria-label="加注">+</button>
+            <button class="bet-btn max" id="bet-max">MAX</button>
+          </div>
         </div>
-        <button class="spin-btn" id="spin">旋 转</button>
+        <!-- 旋转：右下角一颗大方键，右手拇指正好够得着 -->
+        <button class="spin-btn" id="spin" aria-label="旋转">
+          <svg viewBox="0 0 16 16" width="52" height="52" shape-rendering="crispEdges" aria-hidden="true">
+            <path fill="currentColor" d="M5 2h6v1h2v2h1v3h-2V6h-1V5H9V4H6v1H5v1H4v4h1v1h1v1h3v-1h1v-1h1V9H9V8h5v5h-1v-1h-1v1h-1v1H5v-1H3v-2H2V5h1V3h2z"/>
+          </svg>
+        </button>
       </footer>
 
       <div class="modal" id="modal" hidden></div>
