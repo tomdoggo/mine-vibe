@@ -11,10 +11,17 @@
     <div id="app">
       <div id="stage"></div>
 
-      <!-- 金币 / 转数 / 深渊都显示在 3D 机台上；这里留一份文字给读屏软件 -->
-      <div class="sr-only" aria-live="polite">
-        金币 <b id="coins">0</b>，剩余 <b id="spins">100</b> 转，深渊 <b id="abyss">1</b> 层
-      </div>
+      <!-- 关卡进度：独立于机台，固定在屏幕顶上 -->
+      <header class="hud">
+        <div class="hud-row">
+          <span>深渊 <b id="abyss">1</b> 层</span>
+          <span class="hud-toll" id="toll-box">下潜费 <b id="toll">0</b></span>
+          <span class="hud-spins">剩 <b id="spins">100</b> 转</span>
+        </div>
+        <div class="pips" id="pips" aria-hidden="true"></div>
+      </header>
+      <!-- 余额显示在 3D 币盘旁；这里留一份文字给读屏软件 -->
+      <div class="sr-only" aria-live="polite">金币 <b id="coins">0</b></div>
       <button class="icon-btn gear" id="btn-settings" aria-label="设置">
         <svg viewBox="0 0 16 16" width="20" height="20" shape-rendering="crispEdges" aria-hidden="true">
           <path fill="currentColor" d="M7 1h2v2h2V2h2v2h-1v2h2v1h1v2h-1v1h-2v2h1v2h-2v-1H9v2H7v-2H5v1H3v-2h1v-2H2V9H1V7h1V6h2V4H3V2h2v1h2z M6 6v4h4V6z"/>

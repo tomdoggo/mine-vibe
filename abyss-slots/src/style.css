@@ -237,7 +237,7 @@ input[type='range']::-moz-range-thumb {
 .pay td:last-child { text-align: right; color: var(--gold); font-weight: 800; font-variant-numeric: tabular-nums; }
 .pay canvas { width: 38px; height: 38px; display: block; }
 
-/* ---------- 玩偶触发提示 ---------- */
+/* ---------- 遗物触发提示 ---------- */
 .toasts {
   position: absolute;
   left: 0; right: 0; top: 40%;
@@ -320,7 +320,7 @@ input[type='range']::-webkit-slider-thumb { border-radius: 0; }
 input[type='range']::-moz-range-thumb { border-radius: 0; }
 .shop { max-height: 58dvh; overflow-y: auto; }
 
-/* ---------- 玩偶二选一 / 详情 ---------- */
+/* ---------- 遗物二选一 / 详情 ---------- */
 .offer { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 .offer .pick {
   display: flex;
@@ -356,3 +356,26 @@ input[type='range']::-moz-range-thumb { border-radius: 0; }
   border-color: var(--gold-dim);
 }
 .card .btn + .btn { margin-top: 10px; }
+
+/* ---------- 关卡进度（机台外的顶栏） ---------- */
+.hud {
+  position: absolute;
+  left: 8px; right: 52px; top: calc(8px + env(safe-area-inset-top));
+  padding: 5px 8px 6px;
+  border: 2px solid #5a1018;
+  background: #0c080bdd;
+  box-shadow: 3px 3px 0 #000;
+  font-size: 13px;
+  color: #a89f86;
+  pointer-events: none;
+}
+.hud-row { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+.hud b { font-size: 16px; color: #ff5a4a; font-variant-numeric: tabular-nums; }
+.hud-toll b { color: var(--gold); }
+.hud-toll.short b { color: #ff3a3a; }
+.hud-toll[hidden] { display: none; }
+.hud-spins { margin-left: auto; }
+.hud-spins b { color: var(--text); }
+.pips { display: flex; gap: 3px; margin-top: 5px; }
+.pips i { flex: 1; height: 7px; background: #3a1418; }
+.pips i.on { background: #ff3a3a; box-shadow: 0 0 6px #ff3a3a88; }

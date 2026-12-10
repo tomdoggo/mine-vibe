@@ -3,7 +3,7 @@ import type { SymbolId } from '../game/config.ts';
 import { symbolCanvas } from './symbols.ts';
 
 /**
- * 机台上的两块“显示屏”：赔率表、状态栏（金币 / 剩余转数 / 深渊进度）。
+ * 机台上的“显示屏”：赔率表、下注 / 奖金条、余额牌。
  * 都是小画布贴图 + 自带的点阵字体，一个贴图像素在屏幕上就是一个方块，和像素场景的颗粒度接近。
  */
 
@@ -87,45 +87,31 @@ function panel(w: number, h: number, worldW: number) {
 export interface PayRow {
   id: SymbolId;
   mult: number;
-  /** 被玩偶改过（用另一种颜色标出来） */
+  /** 被遗物改过（用另一种颜色标出来） */
   boosted: boolean;
 }
 
-export interface Status {
-  /** 只用来判断下潜费付不付得起（余额本身显示在币盘前面的牌子上） */
-  coins: number;
-  spinsLeft: number;
-  level: number;
-  /** 这一层已经转了几次 / 一层要转几次 */
-  progress: number;
-  perLevel: number;
-  /** 下潜到下一层的费用；null = 已经是最后一层，不用再付 */
-  toll: number | null;
-}
-
-export const DISPLAY_WIDTH = 4.6;
+/** 赔率表、下注 / 奖金条和滚轮窗口的外框一样宽，上下拼成一整块 */
+export const DISPLAY_WIDTH = 3.42;
 
 export class Displays {
-  readonly group = new THREE.Group();
-  /** 赔率表 264×76，状态栏 264×40，宽度都是 DISPLAY_WIDTH */
+  /** 赔率表：紧贴滚轮窗口上沿 */
   private pay = panel(264, 76, DISPLAY_WIDTH);
-  private status = panel(264, 40, DISPLAY_WIDTH);
   /** 滚轮窗口正下方：本次下注和上一转的奖金，停下后一直留着 */
-  private result = panel(232, 26, 3.6);
+  private result = panel(232, 26, DISPLAY_WIDTH);
   /** 币盘前沿的余额牌 */
   private purse = panel(124, 28, 2.0);
   private lastResult = '';
   private lastPurse = -1;
   private icons = new Map<SymbolId, HTMLCanvasElement>();
   private lastPay = '';
-  private lastStatus = '';
 
   constructor(layer: number) {
-    this.pay.mesh.position.y = this.statusHeight / 2 + 0.08 + this.payHeight / 2;
-    this.group.add(this.status.mesh, this.pay.mesh);
-    this.group.traverse((o) => o.layers.set(layer));
-    this.result.mesh.layers.set(layer);
-    this.purse.mesh.layers.set(layer);
+    for (const p of [this.pay, this.result, this.purse]) p.mesh.layers.set(layer);
+  }
+
+  get payMesh() {
+    return this.pay.mesh;
   }
 
   get resultMesh() {
@@ -140,8 +126,8 @@ export class Displays {
     return (DISPLAY_WIDTH * this.pay.h) / this.pay.w;
   }
 
-  get statusHeight() {
-    return (DISPLAY_WIDTH * this.status.h) / this.status.w;
+  get resultHeight() {
+    return (DISPLAY_WIDTH * this.result.h) / this.result.w;
   }
 
   /** 赔率表：3 列 2 行，从贵到便宜 */
@@ -158,46 +144,6 @@ export class Displays {
       g.drawImage(icon, cx + 1, cy + 1);
       drawText(g, `x${r.mult}`, cx + 36, cy + 10, 2, r.boosted ? BOOST : GOLD);
     });
-    tex.needsUpdate = true;
-  }
-
-  /** 状态栏一行：剩余转数 | 深渊层数 + 本层进度条 | 下潜费（付得起是金色，付不起是红色） */
-  setStatus(s: Status) {
-    const key = JSON.stringify(s);
-    if (key === this.lastStatus) return;
-    this.lastStatus = key;
-    const { g, clear, tex } = this.status;
-    clear();
-    // 剩余转数：沙漏
-    g.fillStyle = BONE;
-    for (let i = 0; i < 7; i++) {
-      const half = 6 - Math.min(i, 5);
-      g.fillRect(14 - half, 13 + i, half * 2, 1);
-      g.fillRect(14 - half, 26 - i, half * 2, 1);
-    }
-    drawText(g, String(s.spinsLeft), 24, 13, 2, BONE);
-    // 血宝石 + 层数 + 进度条
-    g.fillStyle = BLOOD;
-    for (let dy = -7; dy <= 7; dy++) {
-      const half = Math.max(0, 5 - Math.ceil(Math.abs(dy) * 0.7));
-      g.fillRect(76 - half, 20 + dy, half * 2 + 1, 1);
-    }
-    drawText(g, String(s.level), 86, 13, 2, BLOOD);
-    const barX = 86 + String(s.level).length * 12 + 2;
-    for (let i = 0; i < s.perLevel; i++) {
-      g.fillStyle = i < s.progress ? BLOOD : '#3a1418';
-      g.fillRect(barX + i * 7, 14, 5, 12);
-    }
-    // 下潜费：向下的箭头 + 金币数
-    if (s.toll !== null) {
-      const color = s.coins >= s.toll ? GOLD : BLOOD;
-      const x = barX + s.perLevel * 7 + 6;
-      g.fillStyle = color;
-      g.fillRect(x + 3, 13, 4, 7);
-      for (let i = 0; i < 6; i++) g.fillRect(x + i, 20 + i, 10 - i * 2, 1);
-      coinIcon(g, x + 20, 20);
-      drawText(g, compact(s.toll), x + 30, 13, 2, color);
-    }
     tex.needsUpdate = true;
   }
 

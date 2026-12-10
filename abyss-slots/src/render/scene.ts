@@ -7,7 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { DollId, SymbolId } from '../game/config.ts';
 import { CoinPile, TRAY } from './coins.ts';
-import { Dolls } from './dolls.ts';
+import { Relics } from './relics.ts';
 import { DISPLAY_WIDTH, Displays } from './displays.ts';
 import { REEL_GAP, Reels } from './reels.ts';
 import { windowShadeTexture } from './symbols.ts';
@@ -16,7 +16,9 @@ import { windowShadeTexture } from './symbols.ts';
 const WIN_Y = 3.4;
 const WIN_HALF_W = REEL_GAP * 1.5;
 const WIN_HALF_H = 1.4;
-const BODY_HALF_W = 2.35;
+/** 滚轮窗口加两侧立柱的半宽；再往外是遗物槽那一列 */
+const CORE_HALF_W = 2.35;
+const BODY_HALF_W = 3.15;
 const BODY_DEPTH = 4.3;
 const FRONT_Z = 0.3;
 
@@ -30,10 +32,13 @@ export const SLOT = new THREE.Vector3(2.03, WIN_Y, 0.4);
  * 所以金币是高清的，其余是像素块。
  */
 const PIXEL_ROWS = 400;
-/** 高清层：金币、玩偶、机台上的显示屏 */
+/** 高清层：金币、遗物、机台上的显示屏 */
 const COIN_LAYER = 1;
-/** 滚轮窗口上方那块面板的高度（放状态栏和赔率表） */
-const TOP_H = 2.4;
+/** 滚轮窗口上方那块面板的高度（放赔率表） */
+const TOP_H = 1.25;
+const WIN_TOP = WIN_Y + WIN_HALF_H, WIN_BOT = WIN_Y - WIN_HALF_H;
+/** 窗口外框铜条的粗细 */
+const TRIM = 0.07;
 
 export type Pick = { kind: 'doll'; id: DollId } | { kind: 'symbol'; id: SymbolId };
 
@@ -43,8 +48,8 @@ export class Stage {
   readonly camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
   readonly reels: Reels;
   readonly coins = new CoinPile();
-  readonly dolls = new Dolls(COIN_LAYER);
   readonly displays = new Displays(COIN_LAYER);
+  readonly relics: Relics;
 
   private composer: EffectComposer;
   private bloom: UnrealBloomPass;
@@ -86,7 +91,6 @@ export class Stage {
     scene.add(this.reels.group);
     this.coins.mesh.layers.set(COIN_LAYER);
     scene.add(this.coins.mesh);
-    scene.add(this.dolls.group);
 
     const iron = new THREE.MeshStandardMaterial({ color: 0x1c151b, metalness: 0.85, roughness: 0.5 });
     const ironDark = new THREE.MeshStandardMaterial({ color: 0x0c090c, metalness: 0.6, roughness: 0.7 });
@@ -101,7 +105,7 @@ export class Stage {
     /* ---------- 机身：围着滚轮窗口拼一圈 ---------- */
     const midZ = FRONT_Z - BODY_DEPTH / 2;
     const pillarW = BODY_HALF_W - WIN_HALF_W;
-    const winTop = WIN_Y + WIN_HALF_H, winBot = WIN_Y - WIN_HALF_H;
+    const winTop = WIN_TOP, winBot = WIN_BOT;
     for (const s of [-1, 1]) {
       box(pillarW, WIN_HALF_H * 2, BODY_DEPTH, iron, s * (WIN_HALF_W + pillarW / 2), WIN_Y, midZ);
       // 窗口两侧的铜包边
@@ -123,17 +127,34 @@ export class Stage {
     shade.position.set(0, WIN_Y, 0.06);
     scene.add(shade);
 
-    // 窗口上方：状态栏 + 赔率表两块显示屏（像实体机那样把信息印在机台上）
-    this.displays.group.position.set(0, winTop + 0.14 + this.displays.statusHeight / 2, FRONT_Z + 0.07);
-    scene.add(this.displays.group);
-    // 窗口正下方：下注 / 奖金
-    this.displays.resultMesh.position.set(0, (winBot + MOUTH.y + 0.31) / 2 - 0.02, FRONT_Z + 0.07);
-    scene.add(this.displays.resultMesh);
+    // 赔率表 / 滚轮窗口 / 下注奖金条：上下紧贴，中间只隔一道铜条，外面包一圈铜框，看起来是一整块盘面
+    const d = this.displays;
+    const payY = winTop + TRIM + d.payHeight / 2, resultY = winBot - TRIM - d.resultHeight / 2;
+    d.payMesh.position.set(0, payY, FRONT_Z + 0.07);
+    d.resultMesh.position.set(0, resultY, FRONT_Z + 0.07);
+    scene.add(d.payMesh, d.resultMesh);
+    const faceTop = payY + d.payHeight / 2, faceBot = resultY - d.resultHeight / 2;
+    box(DISPLAY_WIDTH + TRIM * 2, TRIM, 0.1, brass, 0, faceTop + TRIM / 2, FRONT_Z + 0.02);
+    box(DISPLAY_WIDTH + TRIM * 2, TRIM, 0.1, brass, 0, faceBot - TRIM / 2, FRONT_Z + 0.02);
+    for (const s of [-1, 1]) {
+      box(TRIM, faceTop - winTop, 0.1, brass, s * (WIN_HALF_W + TRIM / 2), (faceTop + winTop) / 2, FRONT_Z + 0.02);
+      box(TRIM, winBot - faceBot, 0.1, brass, s * (WIN_HALF_W + TRIM / 2), (faceBot + winBot) / 2, FRONT_Z + 0.02);
+    }
     // 币盘前沿立一块余额牌，微微后仰对着镜头
-    this.displays.purseMesh.position.set(0, 0.56, TRAY.z1 + 0.16);
-    this.displays.purseMesh.rotation.x = -0.3;
-    scene.add(this.displays.purseMesh);
-    box(DISPLAY_WIDTH + 0.12, 0.05, 0.1, brass, 0, winTop + TOP_H - 0.02, FRONT_Z + 0.02);
+    d.purseMesh.position.set(0, 0.56, TRAY.z1 + 0.16);
+    d.purseMesh.rotation.x = -0.3;
+    scene.add(d.purseMesh);
+
+    // 两侧的遗物槽：嵌在机台正面，和盘面等高
+    const relicX = (CORE_HALF_W + BODY_HALF_W) / 2, relicSize = 0.7;
+    this.relics = new Relics(COIN_LAYER, {
+      x: relicX, top: faceTop - relicSize / 2 + TRIM, bottom: faceBot + relicSize / 2 - TRIM, z: FRONT_Z + 0.07, size: relicSize,
+    });
+    scene.add(this.relics.group);
+    for (const s of [-1, 1]) {
+      box(relicSize + 0.1, faceTop - faceBot + TRIM * 2 + 0.1, 0.06, ironDark, s * relicX, (faceTop + faceBot) / 2, FRONT_Z + 0.01);
+      box(0.05, faceTop - faceBot + TRIM * 2 + 0.1, 0.1, brass, s * CORE_HALF_W, (faceTop + faceBot) / 2, FRONT_Z + 0.02);
+    }
 
     // 顶上的拱形山花 + 血宝石
     const arch = new THREE.Shape();
@@ -202,7 +223,7 @@ export class Stage {
     // 机顶两支蜡烛
     const wax = new THREE.MeshStandardMaterial({ color: 0xd8cdb0, roughness: 0.7, emissive: 0x3a1c08 });
     for (const s of [-1, 1]) {
-      const x = s * 1.85, y = winTop + TOP_H + 0.12, z = FRONT_Z - 0.35;
+      const x = s * 2.6, y = winTop + TOP_H + 0.12, z = FRONT_Z - 0.35;
       const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.4, 12), wax);
       stick.position.set(x, y + 0.2, z);
       scene.add(stick);
@@ -280,10 +301,10 @@ export class Stage {
     const cam = this.camera;
     cam.aspect = w / h;
     // 竖屏为主：保证机器的宽度永远塞得进屏幕，屏幕越窄相机拉得越远
-    const target = new THREE.Vector3(0, 3.55, 1.2);
+    const target = new THREE.Vector3(0, 3.05, 1.2);
     // 顶部状态栏和底部操作面板会盖住画面，机器必须完整落在两者之间（矮屏幕 / 横屏时由高度决定距离）
     const { top, bottom } = this.insets;
-    const halfW = 3.3, halfH = 5.05 / Math.max(0.4, (h - top - bottom) / h);
+    const halfW = 3.4, halfH = 4.55 / Math.max(0.4, (h - top - bottom) / h);
     const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
     const dist = Math.max(halfW / (tanV * cam.aspect), halfH / tanV);
     const dir = new THREE.Vector3(0, 0.3, 1).normalize();
@@ -313,7 +334,7 @@ export class Stage {
     this.bloodLight.intensity = 18 + (level - 1) * 5;
   }
 
-  /** 屏幕上这个点点中了什么（玩偶优先，其次是盘面上的符号） */
+  /** 屏幕上这个点点中了什么（遗物优先，其次是盘面上的符号） */
   pick(clientX: number, clientY: number): Pick | null {
     const r = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
@@ -322,7 +343,7 @@ export class Stage {
     this.camera.layers.set(0);
     this.camera.updateMatrixWorld();
     ray.setFromCamera(ndc, this.camera);
-    const doll = this.dolls.pick(ray);
+    const doll = this.relics.pick(ray);
     if (doll) return { kind: 'doll', id: doll };
     const sym = this.reels.pick(ray);
     return sym ? { kind: 'symbol', id: sym } : null;
@@ -344,7 +365,7 @@ export class Stage {
     const t = this.time;
     this.reels.update(dt);
     this.coins.update(dt);
-    this.dolls.update(dt);
+    this.relics.update(dt);
 
     for (const c of this.candles) {
       const f = 0.8 + 0.2 * Math.sin(t * 11 + c.seed) * Math.sin(t * 7.3 + c.seed * 2) + 0.08 * Math.sin(t * 31 + c.seed);

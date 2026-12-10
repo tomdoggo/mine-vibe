@@ -1,8 +1,8 @@
 /**
  * 数值模拟：npm run sim -- [局数倍率，默认 1]
  * 1. 单次旋转：返还率（RTP）、中奖率、各符号贡献
- * 2. 整局 100 转：不同下注策略的破产率 / 中位数 / 平均值（全跳过 / 全拿玩偶）
- * 3. 单个玩偶的价值：只拿这一个玩偶、其余全跳过时的结果
+ * 2. 整局 100 转：不同下注策略的破产率 / 中位数 / 平均值（全跳过 / 全拿遗物）
+ * 3. 单个遗物的价值：只拿这一个遗物、其余全跳过时的结果
  */
 import { CONFIG, DOLLS, SYMBOLS, type DollId } from '../src/game/config.ts';
 import {
@@ -40,7 +40,7 @@ console.log('\n== 1. 单次旋转');
   }
 }
 
-console.log('\n== 1b. 带玩偶时的单转返还率（押 10，深渊 1 层，各 30 万转）');
+console.log('\n== 1b. 带遗物时的单转返还率（押 10，深渊 1 层，各 30 万转）');
 {
   const rtp = (dolls: DollId[]) => {
     const n = 300_000 * K;
@@ -67,7 +67,7 @@ console.log('\n== 1b. 带玩偶时的单转返还率（押 10，深渊 1 层，�
 
 interface Stats { bust: number; failed: number; up: number; median: number; mean: number; p90: number; max: number; reach: number[] }
 
-/** dolls: 'take' = 每次都拿第一个玩偶；'skip' = 每次都跳过拿金币；only = 只在出现这个玩偶时拿，其余跳过 */
+/** dolls: 'take' = 每次都拿第一个遗物；'skip' = 每次都跳过拿金币；only = 只在出现这个遗物时拿，其余跳过 */
 function play(n: number, pick: (s: Session) => number, opts: { dolls: 'take' | 'skip'; only?: DollId }): Stats {
   const finals: number[] = [];
   let bust = 0, failed = 0, up = 0;
@@ -111,7 +111,7 @@ const strategies: [string, (s: Session) => number][] = [
 ];
 
 for (const dolls of ['skip', 'take'] as const) {
-  console.log(`\n== 2${dolls === 'take' ? 'b' : 'a'}. 整局（${CONFIG.startCoins} 金币开局，${CONFIG.maxSpins} 转，${dolls === 'take' ? '每次都拿玩偶' : '每次都跳过拿金币'}）`);
+  console.log(`\n== 2${dolls === 'take' ? 'b' : 'a'}. 整局（${CONFIG.startCoins} 金币开局，${CONFIG.maxSpins} 转，${dolls === 'take' ? '每次都拿遗物' : '每次都跳过拿金币'}）`);
   console.log('策略            输光  付不起  通关   中位数     90分位   | 止步于第几层（%）');
   for (const [name, pick] of strategies) {
     const n = 20_000 * K;
@@ -122,11 +122,11 @@ for (const dolls of ['skip', 'take'] as const) {
   }
 }
 
-console.log('\n== 3. 单个玩偶的价值（押两成身家；只拿这一个玩偶，其余全跳过；对比全跳过）');
+console.log('\n== 3. 单个遗物的价值（押两成身家；只拿这一个遗物，其余全跳过；对比全跳过）');
 {
   const pick = strategies[3][1];
   const base = play(20_000 * K, pick, { dolls: 'skip' });
-  console.log('玩偶        通关率');
+  console.log('遗物        通关率');
   console.log(`${'（全跳过）'.padEnd(5, '　')} ${pct(1 - base.bust - base.failed)}`);
   for (const d of DOLLS) {
     const r = play(20_000 * K, pick, { dolls: 'skip', only: d.id });

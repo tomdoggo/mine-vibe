@@ -15,6 +15,7 @@ import { load, save } from './storage.ts';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = {
   coins: $('coins'), spins: $('spins'), abyss: $('abyss'), bet: $('bet'),
+  hud: document.querySelector<HTMLElement>('.hud')!, toll: $('toll'), tollBox: $('toll-box'), pips: $('pips'),
   panel: document.querySelector<HTMLElement>('.panel')!,
   range: $<HTMLInputElement>('bet-range'), spin: $<HTMLButtonElement>('spin'),
   banner: $('banner'), toasts: $('toasts'), modal: $('modal'),
@@ -57,38 +58,37 @@ function fmt(n: number) {
 /** 告诉 3D 镜头顶栏和底部面板各占了多高，机器要完整露在两者之间 */
 function syncInsets() {
   const app = document.getElementById('app')!.getBoundingClientRect();
-  // 顶上只有一个小齿轮；底部面板的边缘是渐变淡出的，淡出那一段不算遮挡
-  const top = 4;
+  // 底部面板的边缘是渐变淡出的，淡出那一段不算遮挡
+  const top = el.hud.getBoundingClientRect().bottom - app.top + 4;
   const bottom = app.bottom - el.panel.getBoundingClientRect().top - 20;
   stage.setInsets(Math.max(0, Math.round(top)), Math.max(0, Math.round(bottom)));
 }
 
-/** 机台上的状态栏：金币 / 剩余转数 / 深渊层数和本层进度 */
+/** 机台上的余额 / 下注 / 奖金，和机台外顶栏的关卡进度 */
 function showStatus() {
   el.coins.textContent = fmt(shown);
   stage.displays.setPurse(shown);
   stage.displays.setResult(bet, lastWin);
-  stage.displays.setStatus({
-    coins: session.coins,
-    spinsLeft: session.spinsLeft,
-    level: abyssLevel(session),
-    progress: Math.min(CONFIG.abyssEvery, session.spinsDone - (abyssLevel(session) - 1) * CONFIG.abyssEvery),
-    perLevel: CONFIG.abyssEvery,
-    // 最后一层转完就结算了，不用再付
-    toll: abyssLevel(session) * CONFIG.abyssEvery < CONFIG.maxSpins ? tollCost(session) : null,
-  });
+  const level = abyssLevel(session);
+  const progress = Math.min(CONFIG.abyssEvery, session.spinsDone - (level - 1) * CONFIG.abyssEvery);
+  el.spins.textContent = String(session.spinsLeft);
+  el.abyss.textContent = String(level);
+  el.pips.querySelectorAll('i').forEach((pip, i) => pip.classList.toggle('on', i < progress));
+  // 最后一层转完就结算了，不用再付
+  const hasToll = level * CONFIG.abyssEvery < CONFIG.maxSpins;
+  el.tollBox.hidden = !hasToll;
+  el.toll.textContent = fmt(tollCost(session));
+  el.tollBox.classList.toggle('short', session.coins < tollCost(session));
 }
 
 function refresh() {
   bet = clampBet(session, bet);
   showStatus();
-  // 机台上的赔率表永远是算上玩偶之后的实际值
+  // 机台上的赔率表永远是算上遗物之后的实际值
   stage.displays.setPaytable([...SYMBOLS].reverse().map((sym) => {
     const o = symbolOdds(session, sym.id);
     return { id: sym.id, mult: o.mult, boosted: o.mult !== o.base };
   }));
-  el.spins.textContent = String(session.spinsLeft);
-  el.abyss.textContent = String(abyssLevel(session));
   el.bet.textContent = String(bet);
   el.range.max = String(Math.max(1, Math.min(maxBetOf(session), session.coins)));
   el.range.value = String(bet);
@@ -110,7 +110,7 @@ function banner(html: string, big: boolean) {
   el.banner.className = `banner show${big ? ' big' : ''}`;
 }
 
-/** 飘字提示：玩偶触发时带头像，其他消息传 null */
+/** 飘字提示：遗物触发时带头像，其他消息传 null */
 function toast(doll: DollId | null, text: string) {
   const row = document.createElement('div');
   row.className = 'toast';
@@ -120,7 +120,7 @@ function toast(doll: DollId | null, text: string) {
   row.addEventListener('animationend', () => row.remove());
 }
 
-/** 白拿的小额金币（跳过选择、卖玩偶）：从出币口吐出来 */
+/** 白拿的小额金币（跳过选择、卖遗物）：从出币口吐出来 */
 function drip(amount: number) {
   if (amount <= 0) return;
   coins.fountain(MOUTH, split(amount, amount), 0.2, 0.8);
@@ -156,7 +156,7 @@ async function present(result: SpinResult) {
   showStatus();
 
   for (const e of result.events) {
-    stage.dolls.trigger(e.doll);
+    stage.relics.trigger(e.doll);
     toast(e.doll, e.text);
   }
   const gain = result.payout + result.refund + result.interest;
@@ -228,7 +228,7 @@ async function showToll() {
   showModal(`
     <h2>深渊 ${level} 层到底了</h2>
     <p>支付下潜费才能继续，付不起就此出局。<br>
-    下一层下注上限 ${maxBetOf(session)} → ${maxBetOf(session) * 2}，还能挑一个玩偶。</p>
+    下一层下注上限 ${maxBetOf(session)} → ${maxBetOf(session) * 2}，还能挑一个遗物。</p>
     <div class="odds">${cost}</div>
     <p>持有金币 ${fmt(session.coins)}</p>
     <button class="btn" data-toll="1">支付 ${cost}，下潜到 ${level + 1} 层</button>
@@ -246,17 +246,17 @@ function descend() {
   toast(null, `深渊 ${abyssLevel(session)} 层 · 下注上限 ${maxBetOf(session)}`);
 }
 
-/* ---------------- 玩偶：二选一 / 出售 ---------------- */
+/* ---------------- 遗物：二选一 / 出售 ---------------- */
 
-/** 弹出玩偶二选一（开局一次，之后每次下潜成功一次） */
+/** 弹出遗物二选一（开局一次，之后每次下潜成功一次） */
 function offerDolls() {
   const offer = rollOffer(session, rng);
   if (!offer) return;
   const cards = offer.map((id) => `<button class="pick" data-take="${id}"><span data-doll="${id}"></span>
     <span class="name">${DOLL_BY_ID[id].name}</span><span class="desc">${DOLL_BY_ID[id].desc}</span></button>`).join('');
   showModal(`
-    <h2>挑一个玩偶</h2>
-    <p>摆在币盘两侧，效果一直生效（${session.dolls.length} / ${MAX_DOLLS}）</p>
+    <h2>挑一个遗物</h2>
+    <p>嵌在机台两侧，效果一直生效（${session.dolls.length} / ${MAX_DOLLS}）</p>
     <div class="offer">${cards}</div>
     <button class="btn ghost" data-skip="1">跳过，拿 ${CONFIG.dollPrice} 金币</button>
   `);
@@ -281,12 +281,12 @@ function showDoll(id: DollId) {
   mountDollIcons();
 }
 
-/** 点盘面上的符号：显示算上玩偶之后的实际赔率 */
+/** 点盘面上的符号：显示算上遗物之后的实际赔率 */
 function showSymbol(id: SymbolId) {
   const o = symbolOdds(session, id);
   const changed = o.mult !== o.base;
   const notes = o.notes.map((n) => `<p class="note">${DOLL_BY_ID[n.doll].name}：${n.text}</p>`).join('');
-  // 这些玩偶不改单个符号的赔率，而是满足条件时整体加成，也提醒一下
+  // 这些遗物不改单个符号的赔率，而是满足条件时整体加成，也提醒一下
   const global = (['owl', 'hound', 'cat', 'mimic'] as const).filter((d) => session.dolls.includes(d))
     .map((d) => `<p>${DOLL_BY_ID[d].name}：${DOLL_BY_ID[d].desc}</p>`).join('');
   showModal(`
@@ -326,7 +326,7 @@ async function finish() {
     <h2>${title}</h2>
     <p>${session.failed ? `下潜到 ${abyssLevel(session) + 1} 层需要 ${tollCost(session)} 金币，手里只有` : bust ? '金币输光了' : '转数用完，最终金币'}</p>
     <div class="final">${fmt(final)}</div>
-    <p>深渊 ${abyssLevel(session)} 层 · 玩偶 ${session.dolls.length} 个<br>本局最高 ${fmt(session.peak)} · 历史最佳 ${fmt(best)}</p>
+    <p>深渊 ${abyssLevel(session)} 层 · 遗物 ${session.dolls.length} 个<br>本局最高 ${fmt(session.peak)} · 历史最佳 ${fmt(best)}</p>
     <button class="btn" data-act="restart">再来一局</button>
   `);
 }
@@ -345,10 +345,10 @@ function showPaytable() {
     <h2>玩法</h2>
     <p>${CONFIG.startCoins} 枚金币开局，${CONFIG.maxSpins} 转之内赢到尽可能多的金币。<br>
     横、竖、斜共 8 条线，三连即中奖，奖金 = 下注 × 赔率。<br>
-    基础赔率是亏的，要靠玩偶把赔率堆上去。<br>
+    基础赔率是亏的，要靠遗物把赔率堆上去。<br>
     每转 ${CONFIG.abyssEvery} 次必须付下潜费进入下一层，付不起就出局；<br>
-    每深一层下注上限翻倍，并且可以二选一拿一个玩偶。<br>
-    点玩偶可以出售，点盘面上的符号可以看实际赔率。</p>
+    每深一层下注上限翻倍，并且可以二选一拿一个遗物。<br>
+    点遗物可以出售，点盘面上的符号可以看实际赔率。</p>
     <table class="pay">${rows}</table>
     <button class="btn" data-act="close">知道了</button>
   `);
@@ -363,7 +363,7 @@ function restart() {
   spinning = false;
   coins.reset();
   stage.reels.clearHighlight();
-  stage.dolls.set(session.dolls);
+  stage.relics.set(session.dolls);
   stage.setAbyss(1);
   // 开局的金币也从出币口吐出来
   coins.fountain(MOUTH, split(session.coins, session.coins), 0.5, 0.8);
@@ -408,14 +408,14 @@ el.modal.addEventListener('click', (e) => {
   if (data.take) {
     if (!takeDoll(session, data.take as DollId)) return;
     sfx.win(false);
-    stage.dolls.set(session.dolls);
+    stage.relics.set(session.dolls);
   } else if (data.skip) {
     sfx.click();
     drip(skipOffer(session));
   } else if (data.sell) {
     sfx.click();
     drip(sellDoll(session, data.sell as DollId));
-    stage.dolls.set(session.dolls);
+    stage.relics.set(session.dolls);
   } else if (data.act) {
     sfx.click();
   } else {
@@ -426,7 +426,7 @@ el.modal.addEventListener('click', (e) => {
   if (data.act === 'restart') restart();
 });
 
-// 点 3D 画面：玩偶 → 详情 / 出售；盘面上的符号 → 实际赔率
+// 点 3D 画面：遗物 → 详情 / 出售；盘面上的符号 → 实际赔率
 let downAt: { x: number; y: number } | null = null;
 $('stage').addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; });
 $('stage').addEventListener('pointerup', (e) => {
@@ -440,7 +440,10 @@ $('stage').addEventListener('pointerup', (e) => {
   if (hit.kind === 'doll') showDoll(hit.id);
   else showSymbol(hit.id);
 });
-new ResizeObserver(syncInsets).observe(el.panel);
+el.pips.innerHTML = '<i></i>'.repeat(CONFIG.abyssEvery);
+const insetWatch = new ResizeObserver(syncInsets);
+insetWatch.observe(el.panel);
+insetWatch.observe(el.hud);
 syncInsets();
 
 window.addEventListener('keydown', (e) => {
@@ -464,7 +467,7 @@ requestAnimationFrame(frame);
 
 restart();
 if (import.meta.env.DEV) {
-  // 调试用：控制台里 __slot.win(500) 直接看金币雨，__slot.give('raven') 白拿一个玩偶
+  // 调试用：控制台里 __slot.win(500) 直接看金币雨，__slot.give('raven') 白拿一个遗物
   (window as unknown as Record<string, unknown>).__slot = {
     stage,
     get session() { return session; },
@@ -478,7 +481,7 @@ if (import.meta.env.DEV) {
     },
     give(id: DollId) {
       if (!session.dolls.includes(id)) session.dolls.push(id);
-      stage.dolls.set(session.dolls);
+      stage.relics.set(session.dolls);
     },
   };
 }

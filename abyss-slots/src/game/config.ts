@@ -9,13 +9,13 @@ export const CONFIG = {
   abyssEvery: 10,
   /** 从第 n 层下潜到第 n+1 层要付的金币（第 1 个数 = 1 层 → 2 层） */
   abyssCosts: [2, 3, 5, 8, 14, 25, 45, 80, 150],
-  /** 左右两边各能摆几个玩偶 */
+  /** 左右两边各能摆几个遗物 */
   dollSlotsPerSide: 5,
-  /** 开局先白选一次玩偶；之后每次下潜成功再选一次 */
+  /** 开局先白选一次遗物；之后每次下潜成功再选一次 */
   offerAtStart: true,
-  /** 每次从几个玩偶里挑 */
+  /** 每次从几个遗物里挑 */
   offerChoices: 2,
-  /** 玩偶的价格：跳过选择拿这么多金币，出售拿一半（向下取整） */
+  /** 遗物的价格：跳过选择拿这么多金币，出售拿一半（向下取整） */
   dollPrice: 5,
 } as const;
 
@@ -32,7 +32,7 @@ export interface SymbolDef {
 
 /**
  * 从便宜到贵。权重合计 100，方便心算概率。
- * 基础返还率故意压在 100% 以下（约 89%）：不靠玩偶，转得越多亏得越多。
+ * 基础返还率故意压在 100% 以下（约 89%）：不靠遗物，转得越多亏得越多。
  */
 export const SYMBOLS: readonly SymbolDef[] = [
   { id: 'candle', name: '残烛', weight: 36, mult: 1 },
@@ -46,7 +46,7 @@ export const SYMBOLS: readonly SymbolDef[] = [
 /** 奖金达到下注的这么多倍算“大奖”，触发金币雨和震屏 */
 export const BIG_WIN_MULT = 15;
 
-/* ---------------- 玩偶（礼物） ---------------- */
+/* ---------------- 遗物 ---------------- */
 
 export type DollId =
   | 'imp' | 'raven' | 'ghost' | 'bat' | 'skeleton'
@@ -59,7 +59,7 @@ export interface DollDef {
   desc: string;
 }
 
-/** 玩偶效果用到的数值（每个玩偶大约值 +10% ~ +25% 返还率，凑齐两三个才开始赚钱） */
+/** 遗物效果用到的数值（每个遗物大约值 +10% ~ +25% 返还率，凑齐两三个才开始赚钱） */
 export const DOLL_TUNING = {
   impCandleMult: 1.5,
   ghostRefundChance: 0.25,

@@ -20,7 +20,7 @@ export interface Session {
   spinsLeft: number;
   /** 本局见过的最高金币数 */
   peak: number;
-  /** 已摆上台的玩偶，按购买顺序 */
+  /** 已摆上台的遗物，按购买顺序 */
   dolls: DollId[];
   /** 连续没中奖的次数（黑猫用） */
   loseStreak: number;
@@ -30,7 +30,7 @@ export interface Session {
   level: number;
   /** 付不起下潜费，对局失败 */
   failed: boolean;
-  /** 正等着玩家挑的玩偶；null = 现在没有选择 */
+  /** 正等着玩家挑的遗物；null = 现在没有选择 */
   offer: DollId[] | null;
 }
 
@@ -77,7 +77,7 @@ export interface LineWin {
   mult: number;
 }
 
-/** 不考虑玩偶的基础判奖 */
+/** 不考虑遗物的基础判奖 */
 export function evaluate(grid: Grid): { wins: LineWin[]; mult: number } {
   const wins: LineWin[] = [];
   LINES.forEach(([a, b, c], line) => {
@@ -122,7 +122,7 @@ export const maxBetOf = (s: Session) => CONFIG.baseMaxBet * 2 ** (abyssLevel(s) 
 export const clampBet = (s: Session, bet: number) =>
   Math.max(CONFIG.minBet, Math.min(maxBetOf(s), Math.floor(bet), s.coins));
 
-/** 某个符号现在的实际赔率（算上玩偶），点盘面查看和结算用的是同一份 */
+/** 某个符号现在的实际赔率（算上遗物），点盘面查看和结算用的是同一份 */
 export interface SymbolOdds {
   /** 基础赔率 */
   base: number;
@@ -132,7 +132,7 @@ export interface SymbolOdds {
   bonus: number;
   /** 每格抽到它的概率 */
   chance: number;
-  /** 哪些玩偶改了它 */
+  /** 哪些遗物改了它 */
   notes: { doll: DollId; text: string }[];
 }
 
@@ -155,12 +155,12 @@ export function symbolOdds(s: Session, id: SymbolId): SymbolOdds {
   return out;
 }
 
-/* ---------------- 玩偶 ---------------- */
+/* ---------------- 遗物 ---------------- */
 
 /** 出售价：半价，向下取整 */
 export const SELL_PRICE = Math.floor(CONFIG.dollPrice / 2);
 
-/** 从还没摆上台的玩偶里随机抽几个给玩家挑；没得挑（全拥有 / 位置满了）就返回 null */
+/** 从还没摆上台的遗物里随机抽几个给玩家挑；没得挑（全拥有 / 位置满了）就返回 null */
 export function rollOffer(s: Session, rng: Rng): DollId[] | null {
   s.offer = null;
   if (s.dolls.length >= MAX_DOLLS) return null;
@@ -173,7 +173,7 @@ export function rollOffer(s: Session, rng: Rng): DollId[] | null {
   return s.offer;
 }
 
-/** 从当前选择里带走一个玩偶 */
+/** 从当前选择里带走一个遗物 */
 export function takeDoll(s: Session, id: DollId): boolean {
   if (!s.offer?.includes(id) || has(s, id) || s.dolls.length >= MAX_DOLLS) return false;
   s.dolls.push(id);
@@ -190,7 +190,7 @@ export function skipOffer(s: Session): number {
   return CONFIG.dollPrice;
 }
 
-/** 卖掉一个已摆放的玩偶，后面的玩偶往前补位 */
+/** 卖掉一个已摆放的遗物，后面的遗物往前补位 */
 export function sellDoll(s: Session, id: DollId): number {
   const i = s.dolls.indexOf(id);
   if (i < 0) return 0;
@@ -200,7 +200,7 @@ export function sellDoll(s: Session, id: DollId): number {
   return SELL_PRICE;
 }
 
-/** 某个玩偶在这一转里触发了什么 */
+/** 某个遗物在这一转里触发了什么 */
 export interface DollEvent {
   doll: DollId;
   text: string;
@@ -212,7 +212,7 @@ export interface SpinResult {
   free: boolean;
   grid: Grid;
   wins: LineWin[];
-  /** 中奖奖金（已算上玩偶加成） */
+  /** 中奖奖金（已算上遗物加成） */
   payout: number;
   /** 幽灵退还的下注 */
   refund: number;

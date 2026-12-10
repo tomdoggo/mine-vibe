@@ -1,6 +1,6 @@
 import type { DollId } from '../game/config.ts';
 
-/** 玩偶的像素画：12×12，每个字符一个像素，'.' 是透明 */
+/** 遗物的像素画：12×12，每个字符一个像素，'.' 是透明 */
 interface Art {
   palette: Record<string, string>;
   rows: string[];
@@ -183,7 +183,7 @@ const ART: Record<DollId, Art> = {
 
 export const ART_SIZE = 12;
 
-/** 玩偶的像素格：每格是颜色或 null（透明）。3D 体素模型从这份数据挤出来 */
+/** 遗物的像素格：每格是颜色或 null（透明） */
 export function dollPixels(id: DollId): (string | null)[][] {
   const { palette, rows } = ART[id];
   return rows.map((row) => Array.from({ length: ART_SIZE }, (_, x) => palette[row[x]] ?? null));
@@ -193,7 +193,7 @@ export function dollPixels(id: DollId): (string | null)[][] {
 export const DOLL_ART_SIZE = ART_SIZE + 2;
 const OUTLINE = '#f4efe0';
 
-/** 画成一张带浅色描边的小画布（3D 贴图和界面图标共用）。深色玩偶在暗背景上全靠这圈描边才看得清 */
+/** 画成一张带浅色描边的小画布（3D 贴图和界面图标共用）。深色遗物在暗背景上全靠这圈描边才看得清 */
 export function dollCanvas(id: DollId): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = DOLL_ART_SIZE;
