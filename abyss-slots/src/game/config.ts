@@ -19,7 +19,11 @@ export const CONFIG = {
   dollPrice: 5,
 } as const;
 
-export type SymbolId = 'candle' | 'dagger' | 'eye' | 'skull' | 'coin' | 'seven';
+export type SymbolId = 'candle' | 'dagger' | 'eye' | 'skull' | 'coin' | 'seven' | 'wild';
+
+/** 万能符号：在中奖线上可以当作任意符号；一条线上全是万能时按最贵的血七算 */
+export const WILD: SymbolId = 'wild';
+export const WILD_NAME = '万能星';
 
 export interface SymbolDef {
   id: SymbolId;
@@ -28,36 +32,37 @@ export interface SymbolDef {
   mult: number;
 }
 
-/** 从便宜到贵 */
+/** 能中奖的 6 种符号，从便宜到贵（万能符号不在这里，它自己没有赔率） */
 export const SYMBOLS: readonly SymbolDef[] = [
   { id: 'candle', name: '残烛', mult: 1 },
   { id: 'dagger', name: '匕首', mult: 2 },
   { id: 'eye', name: '魔眼', mult: 3 },
-  { id: 'skull', name: '骷髅', mult: 6 },
-  { id: 'coin', name: '冥币', mult: 15 },
-  { id: 'seven', name: '血七', mult: 100 },
+  { id: 'skull', name: '骷髅', mult: 5 },
+  { id: 'coin', name: '冥币', mult: 8 },
+  { id: 'seven', name: '血七', mult: 30 },
 ];
 
 /** 滚轮带上的一个字符代表一个符号 */
 export const STRIP_CODES: Record<string, SymbolId> = {
-  c: 'candle', d: 'dagger', e: 'eye', s: 'skull', o: 'coin', '7': 'seven',
+  c: 'candle', d: 'dagger', e: 'eye', s: 'skull', o: 'coin', '7': 'seven', w: 'wild',
 };
 
 /**
  * 三条滚轮带（和实体机一样是固定的，首尾相接）。每转每条带子等概率停在任意一格，
  * 盘面上露出从停位开始的连续 3 格，所以竖线三连只可能来自带子上连着的 3 个相同符号。
- * 每条 20 格：残烛 7、匕首 5、魔眼 3、骷髅 2、冥币 2、血七 1。
- * 基础返还率故意压在 100% 以下（`npm run sim` 第 1 节是穷举 8000 种停法算出来的精确值）：
+ * 每条 24 格：残烛 8、匕首 6、魔眼 4、骷髅 2、冥币 2、血七 1、万能 1（只有中间那条带子上有 3 连残烛）。
+ * 万能符号让每种三连都更容易中，所以赔率比没有万能时低。
+ * 基础返还率故意压在 100% 以下（`npm run sim` 第 1 节是穷举全部停法算出来的精确值）：
  * 不靠遗物，转得越多亏得越多。
  */
 export const BASE_STRIPS: readonly string[] = [
-  'ccccdesdcode7cdsdeco',
-  'dcccceds7dcoecdsdeco',
-  'cdeccccsdoed7dscdeco',
+  'cdcecdscdwecdoced7csdeco',
+  'dcecccsdcoedc7dcesdwcdeo',
+  'cdcescdcocedcwd7ecdsedco',
 ];
 
 /** 奖金达到下注的这么多倍算“大奖”，触发金币雨和震屏 */
-export const BIG_WIN_MULT = 15;
+export const BIG_WIN_MULT = 8;
 
 /* ---------------- 遗物 ---------------- */
 
@@ -82,7 +87,7 @@ export const DOLL_TUNING = {
   houndMult: 2,
   catStreak: 3,
   catMult: 2,
-  owlThreshold: 10,
+  owlThreshold: 8,
   owlMult: 2,
   mimicBetShare: 0.5,
   mimicMult: 1.3,
@@ -97,7 +102,7 @@ export const DOLLS: readonly DollDef[] = [
   { id: 'raven', name: '渡鸦', desc: '中了匕首三连，立即免费再转一次' },
   { id: 'bat', name: '魔眼蝠', desc: `魔眼三连的赔率 ×${T.batEyeMult}` },
   { id: 'cat', name: '黑猫', desc: `连续 ${T.catStreak} 转没中后，下一次中奖奖金 ×${T.catMult}` },
-  { id: 'skeleton', name: '骷髅兵', desc: '每条滚轮带上 1 个残烛变成骷髅，1 个残烛变成冥币' },
+  { id: 'skeleton', name: '骷髅兵', desc: '每条滚轮带上 1 个残烛变成骷髅，2 个残烛变成冥币' },
   { id: 'hound', name: '双头犬', desc: `同时中 2 条线以上，奖金 ×${T.houndMult}` },
   { id: 'owl', name: '猫头鹰', desc: `奖金达到下注 ${T.owlThreshold} 倍时，再 ×${T.owlMult}` },
   { id: 'mimic', name: '宝箱怪', desc: `下注不低于上限的一半时，奖金 ×${T.mimicMult}` },
@@ -110,6 +115,7 @@ export const DOLLS: readonly DollDef[] = [
 export const STRIP_MODS: Partial<Record<DollId, readonly { from: SymbolId; to: SymbolId }[]>> = {
   skeleton: [
     { from: 'candle', to: 'skull' },
+    { from: 'candle', to: 'coin' },
     { from: 'candle', to: 'coin' },
   ],
 };

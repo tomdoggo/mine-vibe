@@ -243,6 +243,34 @@ const PAINT: Record<SymbolId, Painter> = {
     g.roundRect(92, 80, 7, 18, 4);
     g.fill();
   },
+  /** 万能：一颗发青光的八角星，颜色故意和其他符号都不一样 */
+  wild(g) {
+    const star = (r1: number, r2: number, rot: number) => {
+      g.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = rot + (i * Math.PI) / 8, r = i % 2 ? r2 : r1;
+        g[i ? 'lineTo' : 'moveTo'](128 + Math.cos(a) * r, 128 + Math.sin(a) * r);
+      }
+      g.closePath();
+    };
+    star(104, 40, Math.PI / 8);
+    g.fillStyle = '#0e6f6a';
+    g.fill();
+    star(108, 34, -Math.PI / 2);
+    const body = g.createRadialGradient(128, 128, 6, 128, 128, 108);
+    body.addColorStop(0, '#ffffff');
+    body.addColorStop(0.3, '#9dfff0');
+    body.addColorStop(1, '#12b8a6');
+    g.fillStyle = body;
+    g.fill();
+    g.strokeStyle = '#eafffb';
+    g.lineWidth = 4;
+    g.stroke();
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.arc(128, 128, 20, 0, Math.PI * 2);
+    g.fill();
+  },
 };
 
 function makeCanvas(w = S, h = S) {

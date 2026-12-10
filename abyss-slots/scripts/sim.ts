@@ -4,7 +4,7 @@
  * 2. 整局 100 转：不同下注策略的破产率 / 中位数 / 平均值（全跳过 / 全拿遗物）
  * 3. 单个遗物的价值：只拿这一个遗物、其余全跳过时的结果
  */
-import { CONFIG, DOLLS, SYMBOLS, type DollId } from '../src/game/config.ts';
+import { BIG_WIN_MULT, CONFIG, DOLLS, SYMBOLS, type DollId } from '../src/game/config.ts';
 import {
   clampBet, evaluate, gridAt, isOver, maxBetOf, newSession, payToll, rollOffer, skipOffer, spinChain, stripsFor, takeDoll, tollDue,
   type Session,
@@ -27,7 +27,7 @@ function exact(dolls: DollId[]) {
         n++;
         ret += mult;
         if (mult > 0) hit++;
-        if (mult >= 15) big++;
+        if (mult >= BIG_WIN_MULT) big++;
         for (const w of wins) {
           const e = bySym.get(w.symbol) ?? { n: 0, ret: 0 };
           e.n++; e.ret += w.mult;
@@ -43,13 +43,14 @@ console.log('\n== 1. 单次旋转（穷举全部停法，精确值，只算基�
 for (const [title, dolls] of [['基础滚轮带', []], ['带骷髅兵', ['skeleton']]] as [string, DollId[]][]) {
   const { n, ret, hit, big, bySym, strips } = exact(dolls);
   console.log(`-- ${title}（${n} 种停法）`);
-  console.log(`返还率 ${pct(ret / n)}   中奖率 ${pct(hit / n)}   大奖率(≥15倍) ${pct(big / n)}`);
+  console.log(`返还率 ${pct(ret / n)}   中奖率 ${pct(hit / n)}   大奖率(≥${BIG_WIN_MULT}倍) ${pct(big / n)}`);
   console.log('符号    赔率   各带个数   中奖线数   返还贡献');
   for (const s of SYMBOLS) {
     const e = bySym.get(s.id) ?? { n: 0, ret: 0 };
     const counts = strips.map((strip) => strip.filter((x) => x === s.id).length).join('/');
     console.log(`${s.name}  ${pad(`x${s.mult}`, 5)}   ${pad(counts, 8)}   ${pad(e.n, 8)}   ${pct(e.ret / n)}`);
   }
+  console.log(`万能           ${pad(strips.map((strip) => strip.filter((x) => x === 'wild').length).join('/'), 8)}`);
 }
 
 console.log('\n== 1b. 带遗物时的单转返还率（押 10，深渊 1 层，各 30 万转）');

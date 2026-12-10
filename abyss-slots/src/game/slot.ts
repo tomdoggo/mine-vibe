@@ -1,4 +1,4 @@
-import { BASE_STRIPS, CONFIG, DOLLS, DOLL_TUNING as T, STRIP_CODES, STRIP_MODS, SYMBOLS, type DollDef, type DollId, type SymbolDef, type SymbolId } from './config.ts';
+import { BASE_STRIPS, CONFIG, DOLLS, DOLL_TUNING as T, STRIP_CODES, STRIP_MODS, SYMBOLS, WILD, type DollDef, type DollId, type SymbolDef, type SymbolId } from './config.ts';
 import type { Rng } from './rng.ts';
 
 /** 盘面按行存：格子下标 = 行 * 3 + 列（行 0 在最上面） */
@@ -70,9 +70,6 @@ export function stripsFor(s: { dolls: readonly DollId[] }): Strip[] {
   return strips;
 }
 
-/** 没被遗物改造过的带子（查看滚轮时用来标出哪些格子被改过） */
-export const baseStrips = (): readonly Strip[] => BASE;
-
 /** 三条带子各停在 stops 时露出来的盘面 */
 export function gridAt(strips: readonly Strip[], stops: readonly number[]): Grid {
   const grid: Grid = [];
@@ -88,13 +85,23 @@ export interface LineWin {
   mult: number;
 }
 
+/** 一条线上的三个符号算哪种三连（万能符号当作任意符号；全是万能按血七算）；不成三连返回 null */
+export function lineSymbol(a: SymbolId, b: SymbolId, c: SymbolId): SymbolId | null {
+  let sym: SymbolId | null = null;
+  for (const x of [a, b, c]) {
+    if (x === WILD) continue;
+    if (sym && sym !== x) return null;
+    sym = x;
+  }
+  return sym ?? 'seven';
+}
+
 /** 不考虑遗物的基础判奖 */
 export function evaluate(grid: Grid): { wins: LineWin[]; mult: number } {
   const wins: LineWin[] = [];
   LINES.forEach(([a, b, c], line) => {
-    if (grid[a] === grid[b] && grid[b] === grid[c]) {
-      wins.push({ line, symbol: grid[a], mult: SYMBOL_BY_ID[grid[a]].mult });
-    }
+    const symbol = lineSymbol(grid[a], grid[b], grid[c]);
+    if (symbol) wins.push({ line, symbol, mult: SYMBOL_BY_ID[symbol].mult });
   });
   return { wins, mult: wins.reduce((a, w) => a + w.mult, 0) };
 }

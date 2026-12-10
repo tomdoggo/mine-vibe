@@ -1,7 +1,7 @@
 import './style.css';
-import { BIG_WIN_MULT, CONFIG, DOLLS, SYMBOLS, type DollId, type SymbolId } from './game/config.ts';
+import { BIG_WIN_MULT, CONFIG, DOLLS, SYMBOLS, WILD, WILD_NAME, type DollId, type SymbolId } from './game/config.ts';
 import {
-  abyssLevel, baseStrips, clampBet, DOLL_BY_ID, isOver, MAX_DOLLS, maxBetOf, newSession, payToll, rollOffer, SELL_PRICE,
+  abyssLevel, clampBet, DOLL_BY_ID, isOver, MAX_DOLLS, maxBetOf, newSession, payToll, rollOffer, SELL_PRICE,
   sellDoll, skipOffer, spin, stripsFor, SYMBOL_BY_ID, symbolOdds, takeDoll, tollCost, tollDue,
   type Session, type SpinResult,
 } from './game/slot.ts';
@@ -292,6 +292,15 @@ function showDoll(id: DollId) {
 
 /** 点盘面上的符号：显示算上遗物之后的实际赔率 */
 function showSymbol(id: SymbolId) {
+  if (id === WILD) {
+    showModal(`
+      <div class="detail-icon" data-sym="${id}"></div>
+      <h2>${WILD_NAME}</h2>
+      <p>在中奖线上可以当作任意符号。<br>一条线上全是${WILD_NAME}时按${SYMBOL_BY_ID.seven.name}三连算。</p>
+      <p>三条滚轮带上各有 ${stripsFor(session).map((strip) => strip.filter((x) => x === WILD).length).join(' / ')} 个</p>
+    `, true);
+    return mountSymbolIcons();
+  }
   const o = symbolOdds(session, id);
   const changed = o.mult !== o.base;
   const notes = o.notes.map((n) => `<p class="note">${DOLL_BY_ID[n.doll].name}：${n.text}</p>`).join('');
@@ -309,21 +318,16 @@ function showSymbol(id: SymbolId) {
   mountSymbolIcons();
 }
 
-/** 查看三条滚轮带的完整排列：金框是盘面上正露着的 3 格，绿框是被遗物改造过的格子 */
+/** 查看三条滚轮带现在的完整排列；盘面上正露着的 3 格用亮底色标出来 */
 function showReels() {
-  const strips = stripsFor(session), base = baseStrips();
-  const cols = strips.map((strip, col) => {
+  const cols = stripsFor(session).map((strip, col) => {
     const cells = strip.map((sym, i) => {
       const on = (i - session.stops[col] + strip.length) % strip.length < 3;
-      return `<i class="${on ? 'on' : ''}${sym !== base[col][i] ? ' mod' : ''}" data-sym="${sym}"></i>`;
+      return `<i${on ? ' class="on"' : ''} data-sym="${sym}"></i>`;
     }).join('');
     return `<div class="strip">${cells}</div>`;
   }).join('');
-  showModal(`
-    <h2>滚轮带</h2>
-    <p class="legend"><i class="on"></i>当前盘面　<i class="mod"></i>遗物改造</p>
-    <div class="strips">${cols}</div>
-  `, true);
+  showModal(`<div class="strips">${cols}</div>`, true);
   mountSymbolIcons();
 }
 
@@ -374,6 +378,7 @@ function showPaytable() {
     <p>${CONFIG.startCoins} 枚金币开局，${CONFIG.maxSpins} 转之内赢到尽可能多的金币。<br>
     横、竖、斜共 8 条线，三连即中奖，奖金 = 下注 × 赔率。<br>
     三条滚轮带的排列是固定的，每转各自随机停在一格；有的遗物会改造带子。<br>
+    ${WILD_NAME}可以当作任意符号。<br>
     基础赔率是亏的，要靠遗物把赔率堆上去。<br>
     每转 ${CONFIG.abyssEvery} 次必须付下潜费进入下一层，付不起就出局；<br>
     每深一层下注上限翻倍，并且可以二选一拿一个遗物。<br>
