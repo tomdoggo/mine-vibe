@@ -6,7 +6,7 @@
  */
 import { CONFIG, DOLLS, SYMBOLS, type DollId } from '../src/game/config.ts';
 import {
-  clampBet, evaluate, isOver, maxBetOf, newSession, payToll, rollGrid, rollOffer, skipOffer, spinChain, takeDoll, tollDue,
+  clampBet, evaluate, gridAt, isOver, maxBetOf, newSession, payToll, rollOffer, skipOffer, spinChain, stripsFor, takeDoll, tollDue,
   type Session,
 } from '../src/game/slot.ts';
 import { makeRng } from '../src/game/rng.ts';
@@ -15,28 +15,40 @@ const K = Number(process.argv[2] ?? 1);
 const pct = (x: number) => `${(x * 100).toFixed(2)}%`.padStart(8);
 const pad = (s: string | number, n: number) => String(s).padStart(n);
 
-console.log('\n== 1. 单次旋转');
-{
-  const n = 2_000_000 * K;
-  const rng = makeRng(20261120);
-  let ret = 0, hit = 0, big = 0;
+/** 穷举三条带子的全部停法，算出精确的返还率 */
+function exact(dolls: DollId[]) {
+  const strips = stripsFor({ dolls });
+  let n = 0, ret = 0, hit = 0, big = 0;
   const bySym = new Map<string, { n: number; ret: number }>();
-  for (let i = 0; i < n; i++) {
-    const { wins, mult } = evaluate(rollGrid(rng));
-    ret += mult;
-    if (mult > 0) hit++;
-    if (mult >= 15) big++;
-    for (const w of wins) {
-      const e = bySym.get(w.symbol) ?? { n: 0, ret: 0 };
-      e.n++; e.ret += w.mult;
-      bySym.set(w.symbol, e);
+  for (let a = 0; a < strips[0].length; a++) {
+    for (let b = 0; b < strips[1].length; b++) {
+      for (let c = 0; c < strips[2].length; c++) {
+        const { wins, mult } = evaluate(gridAt(strips, [a, b, c]));
+        n++;
+        ret += mult;
+        if (mult > 0) hit++;
+        if (mult >= 15) big++;
+        for (const w of wins) {
+          const e = bySym.get(w.symbol) ?? { n: 0, ret: 0 };
+          e.n++; e.ret += w.mult;
+          bySym.set(w.symbol, e);
+        }
+      }
     }
   }
+  return { n, ret, hit, big, bySym, strips };
+}
+
+console.log('\n== 1. 单次旋转（穷举全部停法，精确值，只算基础赔率）');
+for (const [title, dolls] of [['基础滚轮带', []], ['带骷髅兵', ['skeleton']]] as [string, DollId[]][]) {
+  const { n, ret, hit, big, bySym, strips } = exact(dolls);
+  console.log(`-- ${title}（${n} 种停法）`);
   console.log(`返还率 ${pct(ret / n)}   中奖率 ${pct(hit / n)}   大奖率(≥15倍) ${pct(big / n)}`);
-  console.log('符号    赔率   每线出现率   返还贡献');
+  console.log('符号    赔率   各带个数   中奖线数   返还贡献');
   for (const s of SYMBOLS) {
     const e = bySym.get(s.id) ?? { n: 0, ret: 0 };
-    console.log(`${s.name}  ${pad(`x${s.mult}`, 5)}   ${pct(e.n / n / 8)}   ${pct(e.ret / n)}`);
+    const counts = strips.map((strip) => strip.filter((x) => x === s.id).length).join('/');
+    console.log(`${s.name}  ${pad(`x${s.mult}`, 5)}   ${pad(counts, 8)}   ${pad(e.n, 8)}   ${pct(e.ret / n)}`);
   }
 }
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SYMBOLS, type SymbolId } from '../game/config.ts';
-import { LINES, type Grid } from '../game/slot.ts';
+import { LINES, type Strip } from '../game/slot.ts';
 import { symbolTextures } from './symbols.ts';
 
 /** 每个滚筒是一个 12 面棱柱，正面同时露出 3 格 */
@@ -65,18 +65,24 @@ class Reel {
     seg.mat.map = this.tex[sym];
   }
 
-  /** 转到指定结果（从上到下 3 个符号） */
-  spin(result: SymbolId[], turns: number, dur: number): Promise<void> {
+  /** 立刻把带子摆到 stop 这一格（不播动画）：开局、遗物改造了带子时用 */
+  show(strip: Strip, stop: number) {
+    for (let j = -4; j < SEGMENTS - 4; j++) {
+      this.paintSeg(this.segs[mod(this.center - 1 + j, SEGMENTS)], strip[mod(stop + j, strip.length)]);
+    }
+  }
+
+  /** 转到带子的第 stop 格（正面从上到下露出 stop、stop+1、stop+2 三格） */
+  spin(strip: Strip, stop: number, turns: number, dur: number): Promise<void> {
     // 多转半圈：目标面此刻正好在背面，换贴图不会被看见
     const steps = turns * SEGMENTS + SEGMENTS / 2;
     const target = mod(this.center - steps, SEGMENTS);
-    for (let i = 0; i < SEGMENTS; i++) {
+    // 停下后正面附近的几面按带子的真实顺序贴；此刻还露在正面的那几面先不动（它们停下时在背面）
+    for (let j = -4; j < SEGMENTS - 4; j++) {
+      const i = mod(target - 1 + j, SEGMENTS);
       const d = Math.min(mod(i - this.center, SEGMENTS), mod(this.center - i, SEGMENTS));
-      if (d >= 3) this.paintSeg(this.segs[i], randomSymbol());
+      if (d >= 3) this.paintSeg(this.segs[i], strip[mod(stop + j, strip.length)]);
     }
-    result.forEach((sym, row) => {
-      this.paintSeg(this.segs[mod(target + row - 1, SEGMENTS)], sym);
-    });
     const from = -this.center * STEP;
     this.center = target;
     return new Promise((done) => {
@@ -168,14 +174,19 @@ export class Reels {
     return best;
   }
 
-  /** 三个滚筒依次停下 */
-  spin(grid: Grid, fast = false): Promise<void> {
+  /** 三个滚筒依次停到各自带子的 stops 位置 */
+  spin(strips: readonly Strip[], stops: readonly number[], fast = false): Promise<void> {
     this.clearHighlight();
     const base = fast ? 0.55 : 0.9;
     const gap = fast ? 0.2 : 0.38;
     return Promise.all(
-      this.reels.map((r, col) => r.spin([grid[col], grid[3 + col], grid[6 + col]], 1 + col, base + col * gap)),
+      this.reels.map((r, col) => r.spin(strips[col], stops[col], 1 + col, base + col * gap)),
     ).then(() => undefined);
+  }
+
+  /** 不转，直接显示带子现在的样子 */
+  show(strips: readonly Strip[], stops: readonly number[]) {
+    this.reels.forEach((r, col) => r.show(strips[col], stops[col]));
   }
 
   highlight(lineIds: number[]) {

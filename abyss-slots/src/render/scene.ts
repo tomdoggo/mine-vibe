@@ -8,7 +8,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { DollId, SymbolId } from '../game/config.ts';
 import { CoinPile, TRAY } from './coins.ts';
 import { Relics } from './relics.ts';
-import { DISPLAY_WIDTH, Displays } from './displays.ts';
+import { DISPLAY_WIDTH, Displays, PURSE_WIDTH } from './displays.ts';
 import { REEL_GAP, Reels } from './reels.ts';
 import { windowShadeTexture } from './symbols.ts';
 
@@ -17,14 +17,14 @@ const WIN_Y = 3.4;
 const WIN_HALF_W = REEL_GAP * 1.5;
 const WIN_HALF_H = 1.4;
 /** 滚轮窗口加两侧立柱的半宽；再往外是遗物槽那一列 */
-const CORE_HALF_W = 2.35;
-const BODY_HALF_W = 3.15;
+const CORE_HALF_W = 1.86;
+const BODY_HALF_W = 2.7;
 const BODY_DEPTH = 4.3;
 const FRONT_Z = 0.3;
 
 /** 出币口 / 投币口（世界坐标） */
 export const MOUTH = new THREE.Vector3(0, 1.05, 0.5);
-export const SLOT = new THREE.Vector3(2.03, WIN_Y, 0.4);
+export const SLOT = new THREE.Vector3(1.95, 1.05, 0.4);
 
 /**
  * 像素风：机器和场景只渲染这么多行像素，再用最近邻放大到屏幕。
@@ -39,6 +39,8 @@ const TOP_H = 1.25;
 const WIN_TOP = WIN_Y + WIN_HALF_H, WIN_BOT = WIN_Y - WIN_HALF_H;
 /** 窗口外框铜条的粗细 */
 const TRIM = 0.07;
+/** 镜头目标点上下各要露出多少（世界单位），整台机器加币盘才完整 */
+const CONTENT_HALF_H = 4.45;
 
 export type Pick = { kind: 'doll'; id: DollId } | { kind: 'symbol'; id: SymbolId };
 
@@ -140,8 +142,8 @@ export class Stage {
       box(TRIM, faceTop - winTop, 0.1, brass, s * (WIN_HALF_W + TRIM / 2), (faceTop + winTop) / 2, FRONT_Z + 0.02);
       box(TRIM, winBot - faceBot, 0.1, brass, s * (WIN_HALF_W + TRIM / 2), (faceBot + winBot) / 2, FRONT_Z + 0.02);
     }
-    // 币盘前沿立一块余额牌，微微后仰对着镜头
-    d.purseMesh.position.set(0, 0.56, TRAY.z1 + 0.16);
+    // 币盘前沿的右下角立一块余额牌，微微后仰对着镜头
+    d.purseMesh.position.set(TRAY.x1 + 0.15 - PURSE_WIDTH / 2, 0.5, TRAY.z1 + 0.16);
     d.purseMesh.rotation.x = -0.3;
     scene.add(d.purseMesh);
 
@@ -174,7 +176,7 @@ export class Stage {
     this.gem.scale.set(1, 1.35, 0.6);
     scene.add(this.gem);
 
-    // 投币口（右侧立柱上一道发红的缝）
+    // 投币口（出币口右边一道发红的缝）
     box(0.34, 0.62, 0.08, brass, SLOT.x, SLOT.y, FRONT_Z + 0.02);
     box(0.07, 0.4, 0.1, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.25, 0.1) }), SLOT.x, SLOT.y, FRONT_Z + 0.03);
 
@@ -223,7 +225,7 @@ export class Stage {
     // 机顶两支蜡烛
     const wax = new THREE.MeshStandardMaterial({ color: 0xd8cdb0, roughness: 0.7, emissive: 0x3a1c08 });
     for (const s of [-1, 1]) {
-      const x = s * 2.6, y = winTop + TOP_H + 0.12, z = FRONT_Z - 0.35;
+      const x = s * 2.25, y = winTop + TOP_H + 0.12, z = FRONT_Z - 0.35;
       const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.4, 12), wax);
       stick.position.set(x, y + 0.2, z);
       scene.add(stick);
@@ -304,15 +306,17 @@ export class Stage {
     const target = new THREE.Vector3(0, 3.05, 1.2);
     // 顶部状态栏和底部操作面板会盖住画面，机器必须完整落在两者之间（矮屏幕 / 横屏时由高度决定距离）
     const { top, bottom } = this.insets;
-    const halfW = 3.4, halfH = 4.55 / Math.max(0.4, (h - top - bottom) / h);
+    const usable = Math.max(0.4, (h - top - bottom) / h);
+    const halfW = 2.95, halfH = CONTENT_HALF_H / usable;
     const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
     const dist = Math.max(halfW / (tanV * cam.aspect), halfH / tanV);
     const dir = new THREE.Vector3(0, 0.3, 1).normalize();
     this.camBase.copy(target).addScaledVector(dir, dist);
     cam.position.copy(this.camBase);
     cam.lookAt(target);
-    // 把画面中心挪到两条界面之间的正中
-    cam.setViewOffset(w, h, 0, (bottom - top) / 2, w, h);
+    // 竖屏时机器由宽度决定大小，上下会有富余：富余全留在上面，币盘紧贴底部操作面板
+    const slack = Math.max(0, usable * h - (CONTENT_HALF_H / (dist * tanV)) * h);
+    cam.setViewOffset(w, h, 0, (bottom - top) / 2 - slack / 2, w, h);
     cam.updateProjectionMatrix();
   }
 

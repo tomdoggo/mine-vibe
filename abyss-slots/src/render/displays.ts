@@ -93,6 +93,8 @@ export interface PayRow {
 
 /** 赔率表、下注 / 奖金条和滚轮窗口的外框一样宽，上下拼成一整块 */
 export const DISPLAY_WIDTH = 3.42;
+/** 余额牌的宽度 */
+export const PURSE_WIDTH = 1.7;
 
 export class Displays {
   /** 赔率表：紧贴滚轮窗口上沿 */
@@ -100,7 +102,7 @@ export class Displays {
   /** 滚轮窗口正下方：本次下注和上一转的奖金，停下后一直留着 */
   private result = panel(232, 26, DISPLAY_WIDTH);
   /** 币盘前沿的余额牌 */
-  private purse = panel(124, 28, 2.0);
+  private purse = panel(124, 28, PURSE_WIDTH);
   private lastResult = '';
   private lastPurse = -1;
   private icons = new Map<SymbolId, HTMLCanvasElement>();

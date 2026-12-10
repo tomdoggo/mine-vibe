@@ -1,4 +1,4 @@
-import { CONFIG, DOLLS, DOLL_TUNING as T, SYMBOLS, type DollDef, type DollId, type SymbolDef, type SymbolId } from './config.ts';
+import { BASE_STRIPS, CONFIG, DOLLS, DOLL_TUNING as T, STRIP_CODES, STRIP_MODS, SYMBOLS, type DollDef, type DollId, type SymbolDef, type SymbolId } from './config.ts';
 import type { Rng } from './rng.ts';
 
 /** 盘面按行存：格子下标 = 行 * 3 + 列（行 0 在最上面） */
@@ -32,6 +32,8 @@ export interface Session {
   failed: boolean;
   /** 正等着玩家挑的遗物；null = 现在没有选择 */
   offer: DollId[] | null;
+  /** 三条滚轮带现在各停在第几格（盘面最上面一行对应的格子） */
+  stops: number[];
 }
 
 export const newSession = (): Session => ({
@@ -44,31 +46,40 @@ export const newSession = (): Session => ({
   level: 1,
   failed: false,
   offer: null,
+  stops: [0, 0, 0],
 });
 
 const has = (s: Session, id: DollId) => s.dolls.includes(id);
 
-/** 当前各符号的权重（骷髅兵会改） */
-export function weightsFor(s: Session): number[] {
-  return SYMBOLS.map((sym) => {
-    if (has(s, 'skeleton')) {
-      if (sym.id === 'skull') return sym.weight + T.skeletonSkullWeight;
-      if (sym.id === 'coin') return sym.weight + T.skeletonCoinWeight;
+/** 一条滚轮带：首尾相接的一圈符号 */
+export type Strip = SymbolId[];
+
+const BASE: readonly Strip[] = BASE_STRIPS.map((str) => [...str].map((ch) => STRIP_CODES[ch]));
+
+/** 当前的三条滚轮带：基础带子按拿到遗物的顺序依次改造 */
+export function stripsFor(s: { dolls: readonly DollId[] }): Strip[] {
+  const strips = BASE.map((strip) => [...strip]);
+  for (const id of s.dolls) {
+    for (const m of STRIP_MODS[id] ?? []) {
+      for (const strip of strips) {
+        const i = strip.lastIndexOf(m.from);
+        if (i >= 0) strip[i] = m.to;
+      }
     }
-    return sym.weight;
-  });
+  }
+  return strips;
 }
 
-export function rollGrid(rng: Rng, weights: readonly number[] = SYMBOLS.map((s) => s.weight)): Grid {
-  const total = weights.reduce((a, b) => a + b, 0);
-  return Array.from({ length: 9 }, () => {
-    let r = rng() * total;
-    for (let i = 0; i < weights.length; i++) {
-      r -= weights[i];
-      if (r < 0) return SYMBOLS[i].id;
-    }
-    return SYMBOLS[SYMBOLS.length - 1].id;
-  });
+/** 没被遗物改造过的带子（查看滚轮时用来标出哪些格子被改过） */
+export const baseStrips = (): readonly Strip[] => BASE;
+
+/** 三条带子各停在 stops 时露出来的盘面 */
+export function gridAt(strips: readonly Strip[], stops: readonly number[]): Grid {
+  const grid: Grid = [];
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 3; col++) grid.push(strips[col][(stops[col] + row) % strips[col].length]);
+  }
+  return grid;
 }
 
 export interface LineWin {
@@ -130,15 +141,15 @@ export interface SymbolOdds {
   mult: number;
   /** 每条线额外加的固定金币 */
   bonus: number;
-  /** 每格抽到它的概率 */
-  chance: number;
+  /** 三条滚轮带上各有几个 */
+  counts: number[];
   /** 哪些遗物改了它 */
   notes: { doll: DollId; text: string }[];
 }
 
 export function symbolOdds(s: Session, id: SymbolId): SymbolOdds {
   const base = SYMBOL_BY_ID[id].mult;
-  const out: SymbolOdds = { base, mult: base, bonus: 0, chance: 0, notes: [] };
+  const out: SymbolOdds = { base, mult: base, bonus: 0, counts: [], notes: [] };
   if (id === 'eye' && has(s, 'bat')) {
     out.mult *= T.batEyeMult;
     out.notes.push({ doll: 'bat', text: `赔率 ×${T.batEyeMult}` });
@@ -148,10 +159,12 @@ export function symbolOdds(s: Session, id: SymbolId): SymbolOdds {
     out.notes.push({ doll: 'imp', text: `赔率 ×${T.impCandleMult}` });
   }
   if (id === 'dagger' && has(s, 'raven')) out.notes.push({ doll: 'raven', text: '中了免费再转一次' });
-  const weights = weightsFor(s);
-  const i = SYMBOLS.findIndex((x) => x.id === id);
-  out.chance = weights[i] / weights.reduce((a, b) => a + b, 0);
-  if (weights[i] !== SYMBOLS[i].weight) out.notes.push({ doll: 'skeleton', text: '出现概率提高' });
+  out.counts = stripsFor(s).map((strip) => strip.filter((x) => x === id).length);
+  for (const d of s.dolls) {
+    const mods = STRIP_MODS[d] ?? [];
+    const delta = mods.filter((m) => m.to === id).length - mods.filter((m) => m.from === id).length;
+    if (delta) out.notes.push({ doll: d, text: `每条滚轮带上${delta > 0 ? '多' : '少'}了 ${Math.abs(delta)} 个` });
+  }
   return out;
 }
 
@@ -210,6 +223,8 @@ export interface SpinResult {
   bet: number;
   /** 这是一次免费旋转（不扣下注、不扣转数） */
   free: boolean;
+  /** 三条滚轮带各停在第几格 */
+  stops: number[];
   grid: Grid;
   wins: LineWin[];
   /** 中奖奖金（已算上遗物加成） */
@@ -236,7 +251,10 @@ export function spin(s: Session, bet: number, rng: Rng, free = false): SpinResul
     s.spinsDone++;
   }
   const events: DollEvent[] = [];
-  const grid = rollGrid(rng, weightsFor(s));
+  const strips = stripsFor(s);
+  const stops = strips.map((strip) => Math.floor(rng() * strip.length));
+  s.stops = stops;
+  const grid = gridAt(strips, stops);
   const { wins } = evaluate(grid);
 
   let payout = 0;
@@ -282,7 +300,7 @@ export function spin(s: Session, bet: number, rng: Rng, free = false): SpinResul
   if (freeSpin) events.push({ doll: 'raven', text: '再转一次' });
 
   s.peak = Math.max(s.peak, s.coins);
-  return { bet, free, grid, wins, payout, refund, interest, freeSpin, events };
+  return { bet, free, stops, grid, wins, payout, refund, interest, freeSpin, events };
 }
 
 /** 一次“玩家按下旋转”的完整结算：包含渡鸦连锁出来的免费旋转 */

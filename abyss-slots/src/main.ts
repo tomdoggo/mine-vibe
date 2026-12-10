@@ -1,8 +1,8 @@
 import './style.css';
 import { BIG_WIN_MULT, CONFIG, DOLLS, SYMBOLS, type DollId, type SymbolId } from './game/config.ts';
 import {
-  abyssLevel, clampBet, DOLL_BY_ID, isOver, MAX_DOLLS, maxBetOf, newSession, payToll, rollOffer, SELL_PRICE,
-  sellDoll, skipOffer, spin, SYMBOL_BY_ID, symbolOdds, takeDoll, tollCost, tollDue,
+  abyssLevel, baseStrips, clampBet, DOLL_BY_ID, isOver, MAX_DOLLS, maxBetOf, newSession, payToll, rollOffer, SELL_PRICE,
+  sellDoll, skipOffer, spin, stripsFor, SYMBOL_BY_ID, symbolOdds, takeDoll, tollCost, tollDue,
   type Session, type SpinResult,
 } from './game/slot.ts';
 import { makeRng, randomSeed } from './game/rng.ts';
@@ -152,7 +152,7 @@ async function present(result: SpinResult) {
   sfx.spin();
   stage.relics.clearTriggers();
   refresh();
-  await stage.reels.spin(result.grid);
+  await stage.reels.spin(stripsFor(session), result.stops);
   lastBet = result.bet;
   lastWin = result.payout;
   showStatus();
@@ -303,8 +303,26 @@ function showSymbol(id: SymbolId) {
     <h2>${SYMBOL_BY_ID[id].name} 三连</h2>
     <div class="odds">×${o.mult}${o.bonus ? ` +${o.bonus}` : ''}${changed ? `<s>×${o.base}</s>` : ''}</div>
     <p>奖金 = 下注 × ${o.mult}${o.bonus ? ` + ${o.bonus}` : ''}，按现在的下注 ${bet} 是 ${Math.floor(bet * o.mult) + o.bonus} 金币</p>
-    <p>每格出现概率 ${(o.chance * 100).toFixed(1)}%</p>
+    <p>三条滚轮带上各有 ${o.counts.join(' / ')} 个</p>
     ${notes}${global}
+  `, true);
+  mountSymbolIcons();
+}
+
+/** 查看三条滚轮带的完整排列：金框是盘面上正露着的 3 格，绿框是被遗物改造过的格子 */
+function showReels() {
+  const strips = stripsFor(session), base = baseStrips();
+  const cols = strips.map((strip, col) => {
+    const cells = strip.map((sym, i) => {
+      const on = (i - session.stops[col] + strip.length) % strip.length < 3;
+      return `<i class="${on ? 'on' : ''}${sym !== base[col][i] ? ' mod' : ''}" data-sym="${sym}"></i>`;
+    }).join('');
+    return `<div class="strip">${cells}</div>`;
+  }).join('');
+  showModal(`
+    <h2>滚轮带</h2>
+    <p class="legend"><i class="on"></i>当前盘面　<i class="mod"></i>遗物改造</p>
+    <div class="strips">${cols}</div>
   `, true);
   mountSymbolIcons();
 }
@@ -355,6 +373,7 @@ function showPaytable() {
     <h2>玩法</h2>
     <p>${CONFIG.startCoins} 枚金币开局，${CONFIG.maxSpins} 转之内赢到尽可能多的金币。<br>
     横、竖、斜共 8 条线，三连即中奖，奖金 = 下注 × 赔率。<br>
+    三条滚轮带的排列是固定的，每转各自随机停在一格；有的遗物会改造带子。<br>
     基础赔率是亏的，要靠遗物把赔率堆上去。<br>
     每转 ${CONFIG.abyssEvery} 次必须付下潜费进入下一层，付不起就出局；<br>
     每深一层下注上限翻倍，并且可以二选一拿一个遗物。<br>
@@ -363,6 +382,12 @@ function showPaytable() {
     <button class="btn" data-act="close">知道了</button>
   `);
   mountSymbolIcons();
+}
+
+/** 遗物变了：更新槽位；带子可能被改造，盘面也跟着重画 */
+function syncRelics() {
+  stage.relics.set(session.dolls);
+  stage.reels.show(stripsFor(session), session.stops);
 }
 
 function restart() {
@@ -375,7 +400,7 @@ function restart() {
   coins.reset();
   stage.reels.clearHighlight();
   stage.relics.clearTriggers();
-  stage.relics.set(session.dolls);
+  syncRelics();
   stage.setAbyss(1);
   // 开局的金币也从出币口吐出来
   coins.fountain(MOUTH, split(session.coins, session.coins), 0.5, 0.8);
@@ -399,6 +424,12 @@ function showSettings() {
     <button class="btn" data-act="close">返回</button>
   `);
 }
+$('btn-reels').addEventListener('click', () => {
+  if (spinning || session.offer || !el.modal.hidden) return;
+  unlock();
+  sfx.click();
+  showReels();
+});
 $('btn-settings').addEventListener('click', () => {
   if (spinning || session.offer) return;
   unlock();
@@ -424,14 +455,14 @@ el.modal.addEventListener('click', (e) => {
   if (data.take) {
     if (!takeDoll(session, data.take as DollId)) return;
     sfx.win(false);
-    stage.relics.set(session.dolls);
+    syncRelics();
   } else if (data.skip) {
     sfx.click();
     drip(skipOffer(session));
   } else if (data.sell) {
     sfx.click();
     drip(sellDoll(session, data.sell as DollId));
-    stage.relics.set(session.dolls);
+    syncRelics();
   } else if (data.act) {
     sfx.click();
   } else {
@@ -497,7 +528,7 @@ if (import.meta.env.DEV) {
     },
     give(id: DollId) {
       if (!session.dolls.includes(id)) session.dolls.push(id);
-      stage.relics.set(session.dolls);
+      syncRelics();
     },
   };
 }

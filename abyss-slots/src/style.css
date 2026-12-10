@@ -421,3 +421,21 @@ input[type='range']::-moz-range-thumb { border-radius: 0; }
   letter-spacing: 0;
 }
 .spin-btn svg { filter: drop-shadow(2px 2px 0 #4a0008); }
+
+/* ---------- 查看滚轮带 ---------- */
+.icon-btn.reels {
+  position: absolute;
+  top: calc(52px + env(safe-area-inset-top));
+  right: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  border-color: var(--gold-dim);
+}
+.strips { display: flex; justify-content: center; gap: 14px; margin-top: 8px; }
+.strip { display: flex; flex-direction: column; gap: 2px; padding: 3px; border: 2px solid var(--gold-dim); background: #0b0709; }
+.strip i { display: block; width: 28px; height: 28px; border: 2px solid transparent; }
+.strip canvas { display: block; width: 100%; height: 100%; }
+.strip i.mod, .legend i.mod { border-color: #5bffb2; }
+.strip i.on, .legend i.on { border-color: var(--gold); background: #2a1d10; }
+.legend i { display: inline-block; width: 12px; height: 12px; margin-right: 4px; border: 2px solid; vertical-align: -2px; }
